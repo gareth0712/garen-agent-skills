@@ -60,6 +60,22 @@ Skills are grouped by theme below. The **Invoke** column shows how each one fire
 | [learning-coach](skills/learning-coach/) | 🤖 | Socratic coach for taking a new domain from 看懂 to 能自己推理 — builds a knowledge map, surfaces the real expert controversies, then examines you one question at a time and debugs the broken link in your reasoning rather than handing over the answer. Keeps a persistent error bank and spaced-review schedule on disk across sessions. |
 | [handoff](skills/handoff/) | 👤 | Compacts the current conversation into a handoff document so a fresh agent can pick up the work. |
 
+### Office work (called by name)
+
+Each uses official connectors, shows what it would write and waits for a yes. None sends, signs, pays or publishes.
+
+| Skill | Invoke | What it does |
+|-------|:------:|--------------|
+| [mail-brief](skills/mail-brief/) | 👤 | Read-only brief from Gmail and Calendar in at most 12 lines: needs your answer, you promised, today's meetings, maybe missed. |
+| [mail-drafts](skills/mail-drafts/) | 👤 | Writes reply drafts, in your tone, for threads that have waited 2 working days or more. Never sends. |
+| [mail-cleanup](skills/mail-cleanup/) | 👤 | Table of bulk senders, then archives the approved threads with a dated label as the undo. Never deletes or unsubscribes. |
+| [bills](skills/bills/) | 👤 | Card and bill mails to rows in a Google Sheet, and due dates to all-day calendar events, without duplicates. |
+| [shopify-store](skills/shopify-store/) | 👤 | Draft products from a list, price or stock changes with old → new, order brief, low-stock list. |
+| [unpaid-invoices](skills/unpaid-invoices/) | 👤 | Late Stripe invoices to one reminder mail draft per customer. Never changes an invoice. |
+| [agreement-prep](skills/agreement-prep/) | 👤 | Fills your own DocuSign template as a draft envelope, showing where each value came from. |
+| [customer-follow-up](skills/customer-follow-up/) | 👤 | HubSpot deals that went quiet or have no next step, with message drafts. Skips opted-out contacts. |
+| [launch-campaign](skills/launch-campaign/) | 👤 | Product facts to asset list, English and Traditional Chinese copy, and Canva designs. Unsupported claims are dropped. |
+
 ### Media
 
 | Skill | Invoke | What it does |
