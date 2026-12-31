@@ -19,6 +19,7 @@ Fallback: delete the branch
 ```
 
 - `Verification`: exactly one command in backticks, and it must exit 0. It runs in cmd.exe on Windows and in sh elsewhere.
+- It must not change committed files: `lint`, not `lint --fix`.
 - Join commands with `&&` only: no `' $ ; | &`, not even inside quotes. Use double quotes; anything more complex goes into a script or package script that `Constraints` protects.
 - `Constraints`: paths that must not change, each in backticks, or `none`. Patterns start at the repo root (`**/*.sql`, not `*.sql`); only `*` and `**` are wildcards.
 - `Budget`: 1 to 110 minutes for the command, and added + deleted lines.
@@ -78,7 +79,7 @@ The command runs code the agent wrote, with your user's rights and no sandbox. D
 So the gate catches an agent that cuts corners, not one that attacks the machine: that needs a sandbox. Known ways past it:
 
 - `pushed` asks the `origin` URL that the checkout names now: a worker who changes it is not caught.
-- A git object rewritten on disk is not detected.
+- A git object or a shallow file rewritten on disk is not detected.
 - Ignored files are not seen (`node_modules`, or a folder with its own `.gitignore` of `*`): the command can pass here and fail on a fresh clone.
 - Uncommitted changes inside a populated submodule can be hidden.
 - Filters and `insteadOf` set only in the repo's own git config are not used: such a repo gets a red `clean` or exit 2.

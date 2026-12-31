@@ -624,6 +624,44 @@ describe('Windows', { concurrency: true, skip: process.platform !== 'win32' }, (
   });
 });
 
+describe('the command must leave the committed files alone', { concurrency: true }, () => {
+  // Runs a check whose command is a script with these lines, run in the worktree.
+  async function checkAfter(lines, extra = []) {
+    const repo = makeRepo();
+    const script = path.join(repo.dir, 'cmd.mjs');
+    writeFileSync(script, [
+      "import { execFileSync } from 'node:child_process';",
+      "import { writeFileSync } from 'node:fs';",
+      ...lines,
+    ].join('\n'));
+    return gateCheck(repo, { over: { Verification: `\`${NODE} "${script}"\`` }, extra });
+  }
+
+  test('a rewritten tracked file is red and named', async () => {
+    // same size as the committed text
+    const result = await checkAfter(["writeFileSync('app.txt', 'TWO\\n');"]);
+    assertRed(result, 'verify', 'exit 0, but it changed 1 committed files');
+    assert.deepEqual(result.json.files, ['app.txt']);
+  });
+
+  test('new untracked and git-ignored files are fine', async () => {
+    assertGreen(await checkAfter(["writeFileSync('report.txt', 'x');", "writeFileSync('.cache', 'x');"]));
+  });
+
+  test('a change of an --ignore path only is fine', async () => {
+    assertGreen(await checkAfter(["writeFileSync('protected/keep.txt', 'state');"], ['--ignore', 'protected/keep.txt']));
+  });
+
+  test('a commit made by the command is red', async () => {
+    const result = await checkAfter([
+      "writeFileSync('app.txt', 'fixed\\n');",
+      "execFileSync('git', ['commit', '--quiet', '-am', 'fix']);",
+    ]);
+    assertRed(result, 'verify', 'exit 0, but it changed 1 committed files');
+    assert.deepEqual(result.json.files, ['app.txt']);
+  });
+});
+
 describe('paths and environment edges', { concurrency: true }, () => {
   test('a rename into a protected folder is red', async () => {
     const repo = makeRepo();

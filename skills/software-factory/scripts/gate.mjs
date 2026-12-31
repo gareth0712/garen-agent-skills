@@ -202,6 +202,21 @@ function uncommitted(own) {
     '--untracked-files=all', '--ignore-submodules=none'])).map((entry) => entry.slice(3));
 }
 
+// Committed files that no longer are what was inspected: a command that repairs files (lint --fix,
+// a snapshot update) would otherwise pass on work that is not in the commit.
+function changedByCommand(own, dir, worktree, head) {
+  const now = git(['-C', worktree, 'rev-parse', '--verify', '--quiet', 'HEAD^{commit}'], [0, 1]).trim();
+  // A new index: one that remembers sizes and times could miss a change.
+  rmSync(path.join(dir, 'index'), { force: true });
+  own(['read-tree', head]);
+  const files = nul(own(['status', '--porcelain=v1', '-z', '--no-renames', '--untracked-files=no',
+    '--ignore-submodules=untracked'])).map((entry) => entry.slice(3));
+  if (now !== '' && now !== head) {
+    files.push(...nul(own(['diff', '--name-only', '-z', '--no-renames', head, now, '--'])));
+  }
+  return { moved: now !== head, files: [...new Set(files)] };
+}
+
 // [{ mode, path }] per changed tree entry; mode is the new one, a rename is two entries.
 function changedEntries(own, from, head) {
   const parts = own(['diff', '--raw', '-z', '--no-renames', '--ignore-submodules=none', from, head, '--']).split('\0');
@@ -365,27 +380,42 @@ export async function check({ ticket, worktree, base, branch, ignore = [], timeL
   const result = () => ({ ok: gates.every((g) => g.ok), gates, ...extra });
 
   const dir = mkdtempSync(path.join(os.tmpdir(), 'gate-git-'));
-  let passed;
-  try {
-    const own = ownGit(dir, top, checkout);
-    passed = inspect(own, {
-      gate, extra, contract, head: checkout.head, url: checkout.url, worktree: top, base, branch, ignore,
-    });
-  } finally {
+  const remove = () => {
     try {
       rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     } catch {
       // a folder left in the temp folder must not change the result
     }
-  }
-  if (!passed) return result();
+  };
+  process.once('exit', remove); // a signal during the command ends the process without `finally`
+  try {
+    const own = ownGit(dir, top, checkout);
+    const passed = inspect(own, {
+      gate, extra, contract, head: checkout.head, url: checkout.url, worktree: top, base, branch, ignore,
+    });
+    if (!passed) return result();
 
-  const run = await runCommand(contract.verify, top, timeLimitMs ?? contract.minutes * 60_000);
-  const how = run.timedOut ? `time limit reached, budget ${contract.minutes} min`
-    : run.code === null ? 'ended by a signal' : `exit ${run.code}`;
-  gate('verify', !run.timedOut && run.code === 0, how);
-  if (run.output !== '') extra.output = run.output;
-  return result();
+    const run = await runCommand(contract.verify, top, timeLimitMs ?? contract.minutes * 60_000);
+    if (run.output !== '') extra.output = run.output;
+    let ok = !run.timedOut && run.code === 0;
+    let how = run.timedOut ? `time limit reached, budget ${contract.minutes} min`
+      : run.code === null ? 'ended by a signal' : `exit ${run.code}`;
+    if (ok) {
+      const after = changedByCommand(own, dir, top, checkout.head);
+      const ignored = ignoreMatcher(ignore);
+      const changed = after.files.filter((file) => !ignored(file));
+      if (after.moved || changed.length > 0) {
+        ok = false;
+        how = `${how}, but it changed ${changed.length} committed files`;
+        extra.files = changed;
+      }
+    }
+    gate('verify', ok, how);
+    return result();
+  } finally {
+    process.removeListener('exit', remove);
+    remove();
+  }
 }
 
 // ---------- command line ----------
